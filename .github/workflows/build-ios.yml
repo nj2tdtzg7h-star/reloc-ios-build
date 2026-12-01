@@ -31,7 +31,7 @@ jobs:
         run: |
           app="$RUNNER_TEMP/products/Reloc.app"
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
-          xcrun lipo -verify_arch arm64 "$app/$executable"
+          xcrun lipo "$app/$executable" -verify_arch arm64
           mkdir -p "$RUNNER_TEMP/package/Payload"
           ditto "$app" "$RUNNER_TEMP/package/Payload/Reloc.app"
           cd "$RUNNER_TEMP/package"
