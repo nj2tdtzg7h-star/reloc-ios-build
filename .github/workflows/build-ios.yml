@@ -1,0 +1,45 @@
+name: Build Reloc v1.0.7
+
+on:
+  push:
+    paths:
+      - .github/workflows/build-ios.yml
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Download Reloc v1.0.7
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/Reloc.tar.gz" \
+            https://codeload.github.com/Reukix/Reloc/tar.gz/31d43fbf108f0202c2188f699c5fa0e3b0a8bd67
+          mkdir source
+          tar -xzf "$RUNNER_TEMP/Reloc.tar.gz" -C source --strip-components=1
+
+      - name: Build for iPhone and iPad
+        run: |
+          xcodebuild -project source/Reloc.xcodeproj -target Reloc \
+            -configuration Release -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/products" \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Package and verify IPA
+        run: |
+          app="$RUNNER_TEMP/products/Reloc.app"
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+          xcrun lipo -verify_arch arm64 "$app/$executable"
+          mkdir -p "$RUNNER_TEMP/package/Payload"
+          ditto "$app" "$RUNNER_TEMP/package/Payload/Reloc.app"
+          cd "$RUNNER_TEMP/package"
+          zip -qry "$GITHUB_WORKSPACE/Reloc-v1.0.7-unsigned.ipa" Payload
+          unzip -tq "$GITHUB_WORKSPACE/Reloc-v1.0.7-unsigned.ipa"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Reloc-v1.0.7-unsigned.ipa
+          archive: false
+          if-no-files-found: error
